@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>얼쑤! 국악 대탐험</title>
+
+<style>
+body{
+font-family:'Malgun Gothic',sans-serif;
+background:#f5efe6;
+margin:0;
+padding:20px;
+}
+
+.container{
+max-width:1200px;
+margin:auto;
+background:white;
+padding:20px;
+border-radius:20px;
+box-shadow:0 0 20px rgba(0,0,0,0.15);
+}
+
+h1{
+text-align:center;
+color:#8b4513;
+margin-bottom: 30px;
+}
+
+.top{
+display:flex;
+gap:15px;
+flex-wrap:wrap;
+}
+
+.panel{
+flex:1;
+min-width:250px;
+background:#fff7ec;
+padding:15px;
+border-radius:15px;
+border: 1px solid #e6d5bc;
+}
+
+.board{
+display:grid;
+grid-template-columns:repeat(5,1fr);
+gap:10px;
+margin-top:20px;
+}
+
+.cell{
+padding:20px 10px;
+border:2px solid #d7c2a3;
+border-radius:12px;
+text-align:center;
+background:white;
+font-size: 15px;
+transition: all 0.3s ease;
+position: relative;
+}
+
+/* 현재 차례인 모둠의 위치 표시 */
+.cell.active{
+background:#ffe082;
+font-weight:bold;
+transform:scale(1.03);
+border-color: #b5651d;
+box-shadow: 0 4px 10px rgba(181,101,29,0.2);
+}
+
+.cell .team-marker {
+display: inline-block;
+padding: 2px 6px;
+margin: 2px;
+font-size: 11px;
+border-radius: 4px;
+background: #b5651d;
+color: white;
+}
+
+button{
+padding:12px 20px;
+border:none;
+border-radius:10px;
+background:#b5651d;
+color:white;
+cursor:pointer;
+font-size:16px;
+font-weight: bold;
+width: 100%;
+margin-top: 10px;
+transition: background 0.2s;
+}
+
+button:hover{
+background:#8b4513;
+}
+
+button:disabled {
+background: #ccc;
+cursor: not-allowed;
+}
+
+.badge{
+display:inline-block;
+padding:6px 12px;
+margin:4px;
+border-radius:20px;
+background:#ffd54f;
+font-size: 13px;
+border: 1px solid #e0b034;
+}
+
+#mission{
+font-size:18px;
+line-height:1.7;
+min-height: 100px;
+}
+
+#log{
+height:160px;
+overflow:auto;
+background:#fafafa;
+padding:10px;
+border-radius:10px;
+border: 1px solid #eee;
+font-size: 13px;
+line-height: 1.5;
+}
+
+/* 주사위 애니메이션 효과 */
+@keyframes shake {
+0% { transform: translate(2px, 1px) rotate(0deg); }
+10% { transform: translate(-1px, -2px) rotate(-1deg); }
+20% { transform: translate(-3px, 0px) rotate(1deg); }
+30% { transform: translate(0px, 2px) rotate(0deg); }
+40% { transform: translate(1px, -1px) rotate(1deg); }
+50% { transform: translate(-1px, 2px) rotate(-1deg); }
+60% { transform: translate(-3px, 1px) rotate(0deg); }
+70% { transform: translate(2px, 1px) rotate(-1deg); }
+80% { transform: translate(-1px, -1px) rotate(1deg); }
+90% { transform: translate(2px, 2px) rotate(0deg); }
+100% { transform: translate(1px, -2px) rotate(-1deg); }
+}
+
+.rolling {
+animation: shake 0.5s infinite;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🎲 얼쑤! 국악 대탐험 🎭</h1>
+
+<div class="top">
+
+<div class="panel">
+<h3>👥 모둠 선택</h3>
+<!-- 모둠을 변경할 때마다 해당 모둠의 데이터가 화면에 연동됩니다 -->
+<select id="team" style="width:100%; padding:10px; font-size:16px; border-radius:8px;" onchange="changeTeam()">
+<option value="1">1모둠</option>
+<option value="2">2모둠</option>
+<option value="3">3모둠</option>
+<option value="4">4모둠</option>
+</select>
+
+<p style="margin-top:15px;">💎 소리보석 : <span id="gem" style="font-weight:bold; color:#b5651d;">0</span>개</p>
+<p>🏆 칭호 : <span id="title" style="font-weight:bold;">국악 새싹</span></p>
+
+<button id="diceBtn" onclick="rollDice()">🎲 주사위 굴리기</button>
+</div>
+
+<div class="panel">
+<h3>🎴 카드 수집함</h3>
+<div id="cards"></div>
+</div>
+
+<div class="panel">
+<h3>📖 게임 기록</h3>
+<div id="log"></div>
+</div>
+
+</div>
+
+<div class="board" id="board"></div>
+
+<div class="panel" style="margin-top:20px; background: #fff;">
+<h2>📜 현재 미션</h2>
+<div id="mission">모둠을 선택하고 주사위를 굴려 모험을 시작하세요!</div>
+</div>
+
+</div>
+
+<script>
+
+const spaces = [
+"출발",
+"🥁 장단마을",
+"📣 추임새숲",
+"🎵 민요언덕",
+"💃 놀이마당",
+"🎭 풍물시장",
+"🥁 장단동굴",
+"🌕 강강술래광장",
+"🎶 아리랑고개",
+"🏯 소리궁전"
+];
+
+const missions = {
+"🥁 장단마을":[
+"세마치장단을 손뼉으로 표현하기",
+"자진모리장단을 발구르기로 표현하기",
+"모둠 장단 만들기"
+],
+"📣 추임새숲":[
+"'얼쑤!' 외치기",
+"'좋다!' 외치기",
+"친구를 응원하는 추임새 만들기"
+],
+"🎵 민요언덕":[
+"아리랑 한 소절 부르기",
+"민요 가사 이어쓰기",
+"새로운 민요 가사 만들기"
+],
+"💃 놀이마당":[
+"강강술래 동작 하기",
+"손뼉놀이 하기",
+"몸으로 장단 표현하기"
+],
+"🎭 풍물시장":[
+"장구 흉내내기",
+"꽹과리 흉내내기",
+"국악기 맞히기"
+],
+"🥁 장단동굴":[
+"4박 장단 만들기",
+"장단 릴레이 하기",
+"리듬 기억하기"
+],
+"🌕 강강술래광장":[
+"원 만들기",
+"협동 춤 만들기",
+"강강술래 표현하기"
+],
+"🎶 아리랑고개":[
+"아리랑 개사하기",
+"감정을 담아 부르기",
+"친구와 이어부르기"
+],
+"🏯 소리궁전":[
+"국악 퀴즈 맞히기",
+"우리 모둠 최고의 발표하기",
+"국악 명인 도전하기"
+]
+};
+
+const cards = [
+"🥁 세마치 카드",
+"📣 얼쑤 카드",
+"🎵 아리랑 카드",
+"🎭 풍물 카드",
+"🏆 명인 카드"
+];
+
+// 각 모둠별 독립된 상태 관리 데이터 구조
+let teamsData = {
+"1": { position: 0, gems: 0, title: "국악 새싹", cards: [] },
+"2": { position: 0, gems: 0, title: "국악 새싹", cards: [] },
+"3": { position: 0, gems: 0, title: "국악 새싹", cards: [] },
+"4": { position: 0, gems: 0, title: "국악 새싹", cards: [] }
+};
+
+let currentTeam = "1";
+
+function random(arr){
+return arr[Math.floor(Math.random()*arr.length)];
+}
+
+// 보드판을 그리고 모든 모둠의 현재 위치를 배지 형태로 노출
+function drawBoard(){
+const board = document.getElementById("board");
+board.innerHTML = "";
+
+spaces.forEach((space, index) => {
+const cell = document.createElement("div");
+let isCurrentTeamHere = (index === teamsData[currentTeam].position);
+
+cell.className = isCurrentTeamHere ? "cell active" : "cell";
+cell.innerHTML = `<div>${space}</div>`;
+
+// 해당 칸에 위치한 모든 모둠 표시하기
+Object.keys(teamsData).forEach(tNum => {
+if(teamsData[tNum].position === index) {
+const marker = document.createElement("span");
+marker.className = "team-marker";
+marker.innerText = tNum + "모둠";
+// 현재 턴인 모둠은 색상을 다르게 강조
+if(tNum === currentTeam) {
+marker.style.background = "#d32f2f";
+} else {
+marker.style.background = "#795548";
+}
+cell.appendChild(marker);
+}
+});
+
+board.appendChild(cell);
+});
+}
+
+// 모둠 셀렉트 박스 변경 시 호출
+function changeTeam() {
+currentTeam = document.getElementById("team").value;
+updateUI();
+document.getElementById("mission").innerHTML = `${currentTeam}모둠의 차례입니다. 주사위를 굴려주세요!`;
+}
+
+// 현재 선택된 모둠의 데이터를 UI에 동기화
+function updateUI() {
+const data = teamsData[currentTeam];
+document.getElementById("gem").innerText = data.gems;
+document.getElementById("title").innerText = data.title;
+
+// 카드 새로고침
+const cardsDiv = document.getElementById("cards");
+cardsDiv.innerHTML = "";
+data.cards.forEach(c => {
+cardsDiv.innerHTML += `<span class="badge">${c}</span>`;
+});
+
+drawBoard();
+}
+
+// 최초 1회 실행
+updateUI();
+
+// 주사위 굴리기 (애니메이션 효과 포함)
+function rollDice(){
+const btn = document.getElementById("diceBtn");
+const missionDiv = document.getElementById("mission");
+
+btn.disabled = true;
+missionDiv.innerHTML = "<h3>🎲 주사위를 굴리는 중...</h3>";
+missionDiv.classList.add("rolling");
+
+setTimeout(() => {
+missionDiv.classList.remove("rolling");
+btn.disabled = false;
+
+const dice = Math.floor(Math.random() * 6) + 1;
+let data = teamsData[currentTeam];
+
+data.position += dice;
+
+if(data.position >= spaces.length){
+data.position = spaces.length - 1;
+}
+
+drawBoard();
+
+const currentSpace = spaces[data.position];
+const mission = missions[currentSpace] ? random(missions[currentSpace]) : "출발 준비하기";
+
+missionDiv.innerHTML = `
+<h3>🎲 ${dice}칸 이동! (${currentTeam}모둠)</h3>
+<b style="font-size:20px; color:#b5651d;">[${currentSpace}]</b>
+<br><br>
+🎯 미션: <b>${mission}</b>
+<br><br>
+<button onclick="successMission()" style="background:#2e7d32;">✔️ 미션 성공 완료</button>
+`;
+
+addLog(`${currentTeam}모둠: [${currentSpace}] 도착 (주사위: ${dice})`);
+}, 600); // 0.6초 동안 주사위 흔들림 연출
+}
+
+// 미션 성공 처리
+function successMission(){
+let data = teamsData[currentTeam];
+data.gems++;
+
+const card = random(cards);
+data.cards.push(card);
+
+// 획득 보석 수에 따른 칭호 업그레이드
+if(data.gems >= 10){
+data.title = "대풍류 마스터";
+} else if(data.gems >= 6){
+data.title = "국악 명인";
+} else if(data.gems >= 3){
+data.title = "국악 탐험가";
+}
+
+updateUI();
+addLog(`🎉 ${currentTeam}모둠 미션 성공! 보석 및 [${card}] 획득`);
+
+// 최종 도착지에 도달했을 경우
+if(data.position === spaces.length - 1){
+document.getElementById("mission").innerHTML = `
+<h2>🏆 국악 축제 대성공! 🏆</h2>
+내용: <b>${currentTeam}모둠</b>이 최종 목적지 [소리궁전]에 도달하여 축제를 완성했습니다!
+<br><br>
+🎉 대풍류 마스터의 탄생을 축하합니다!
+`;
+} else {
+document.getElementById("mission").innerHTML = `✅ 성공 기록 완료! 다음 모둠으로 차례를 넘겨주세요.`;
+}
+}
+
+function addLog(text){
+const log = document.getElementById("log");
+log.innerHTML += text + "<br>";
+log.scrollTop = log.scrollHeight;
+}
+
+</script>
+
+</body>
+</html>
